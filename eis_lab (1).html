@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EIS Lab — 전기화학 임피던스 플랫폼</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
+    body { background-color: #F2F4F6; color: #191F28; margin: 0; -webkit-font-smoothing: antialiased; }
+    .toss-card { background: #FFFFFF; border-radius: 24px; border: 1px solid rgba(0, 0, 0, 0.03); }
+    .toss-btn-primary { background: #3182F6; color: #FFFFFF; border-radius: 14px; font-weight: 600; transition: all 0.15s ease; }
+    .toss-btn-primary:hover { background: #1B64DA; }
+    .toss-btn-primary:active { transform: scale(0.97); }
+    .toss-btn-secondary { background: #F2F4F6; color: #4E5968; border-radius: 14px; font-weight: 600; transition: all 0.15s ease; }
+    .toss-btn-secondary:hover { background: #E5E8EB; }
+    .toss-btn-secondary:active { transform: scale(0.97); }
+    .toss-input { background: #F9FAFB; border: 1px solid #E5E8EB; border-radius: 14px; padding: 12px 16px; width: 100%; font-size: 15px; color: #191F28; outline: none; transition: border-color 0.15s; }
+    .toss-input:focus { border-color: #3182F6; background: #FFFFFF; }
+    input[type="range"] { -webkit-appearance: none; width: 100%; height: 6px; background: #E5E8EB; border-radius: 999px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #3182F6; cursor: pointer; box-shadow: 0 2px 6px rgba(49, 130, 246, 0.35); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-24 md:pb-12">
+
+  <!-- 상단 네비게이션 -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-4xl mx-auto px-5 h-16 flex items-center justify-between">
+      <button onclick="switchTab('articles')" class="flex items-center gap-2 text-left">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#3182F6]"></span>
+        <span class="text-lg font-bold tracking-tight text-[#191F28]">EIS Lab</span>
+      </button>
+
+      <!-- 데스크톱 탭 -->
+      <nav class="hidden md:flex items-center gap-1 bg-[#F2F4F6] p-1 rounded-2xl">
+        <button onclick="switchTab('articles')" data-tab="articles" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">기사</button>
+        <button onclick="switchTab('deeplearning')" data-tab="deeplearning" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">딥러닝</button>
+        <button onclick="switchTab('community')" data-tab="community" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">커뮤니티</button>
+        <button onclick="switchTab('game')" data-tab="game" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">O/X 퀴즈</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="max-w-4xl mx-auto px-5 pt-7">
+
+    <!-- 1. 기사 부문 -->
+    <section id="tab-articles" class="tab-section space-y-6">
+      <div class="flex items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">EIS 연구 · 기술 기사</h1>
+          <p class="text-sm text-[#6B7684] mt-1">전기화학 임피던스 분광법과 배터리 진단 최신 동향</p>
+        </div>
+        <button onclick="openArticleModal()" class="toss-btn-primary px-4 py-2.5 text-sm shrink-0">+ 기사 등록</button>
+      </div>
+
+      <!-- 검색 및 필터 -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex gap-2 overflow-x-auto no-scrollbar" id="article-filters">
+          <button onclick="filterArticles('전체')" class="filter-chip active px-4 py-2 rounded-full text-sm font-semibold bg-[#191F28] text-white shrink-0">전체</button>
+          <button onclick="filterArticles('배터리 진단')" class="filter-chip px-4 py-2 rounded-full text-sm font-semibold bg-white text-[#4E5968] shrink-0">배터리 진단</button>
+          <button onclick="filterArticles('AI·딥러닝')" class="filter-chip px-4 py-2 rounded-full text-sm font-semibold bg-white text-[#4E5968] shrink-0">AI·딥러닝</button>
+          <button onclick="filterArticles('산업 동향')" class="filter-chip px-4 py-2 rounded-full text-sm font-semibold bg-white text-[#4E5968] shrink-0">산업 동향</button>
+        </div>
+        <input type="text" id="article-search" oninput="renderArticles()" placeholder="키워드 검색" class="toss-input sm:w-56 !py-2 !bg-white text-sm" />
+      </div>
+
+      <!-- 기사 리스트 -->
+      <div id="article-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 2. 딥러닝 부문 -->
+    <section id="tab-deeplearning" class="tab-section hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">딥러닝 EIS 그래프 생성</h1>
+          <p class="text-sm text-[#6B7684] mt-1">셀 상태 변수 기반 Nyquist 및 Bode 임피던스 스펙트럼 합성</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="applyPreset('normal')" class="toss-btn-secondary px-3.5 py-2 text-xs">정상 셀</button>
+          <button onclick="applyPreset('aged')" class="toss-btn-secondary px-3.5 py-2 text-xs">열화 셀</button>
+          <button onclick="applyPreset('cold')" class="toss-btn-secondary px-3.5 py-2 text-xs">저온 환경</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 파라미터 제어 카드 -->
+        <div class="lg:col-span-5 toss-card p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <span class="text-base font-bold text-[#191F28]">입력 파라미터</span>
+            <span id="model-badge" class="text-xs font-semibold text-[#3182F6] bg-[#E8F3FF] px-2.5 py-1 rounded-full">CVAE-EIS v2.4</span>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">배터리 잔존수명 (SOH)</span>
+                <span id="val-soh" class="font-bold text-[#3182F6]">94%</span>
+              </div>
+              <input type="range" id="param-soh" min="50" max="100" value="94" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">셀 온도 (Temp)</span>
+                <span id="val-temp" class="font-bold text-[#191F28]">25°C</span>
+              </div>
+              <input type="range" id="param-temp" min="-10" max="50" value="25" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">용액 저항 (R<sub>s</sub>)</span>
+                <span id="val-rs" class="font-bold text-[#191F28]">12.0 mΩ</span>
+              </div>
+              <input type="range" id="param-rs" min="5" max="45" step="0.5" value="12" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">전하이동 저항 (R<sub>ct</sub>)</span>
+                <span id="val-rct" class="font-bold text-[#191F28]">28.0 mΩ</span>
+              </div>
+              <input type="range" id="param-rct" min="10" max="120" step="1" value="28" oninput="updateEIS()" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-[#6B7684]">
+            <span>예측 정확도 (R²): <strong class="text-[#191F28]">0.994</strong></span>
+            <span>주파수: 10mHz ~ 10kHz</span>
+          </div>
+
+          <button onclick="downloadCSV()" class="toss-btn-primary w-full py-3 text-sm">합성 데이터 CSV 저장</button>
+        </div>
+
+        <!-- 그래프 출력 카드 -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="toss-card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold text-[#191F28]">Nyquist Plot (Z' vs -Z'')</h2>
+              <span class="text-xs text-[#8B95A1]">단위: mΩ</span>
+            </div>
+            <div class="h-60">
+              <canvas id="nyquistChart"></canvas>
+            </div>
+          </div>
+
+          <div class="toss-card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold text-[#191F28]">Bode Magnitude Plot (|Z| vs Freq)</h2>
+              <span class="text-xs text-[#8B95A1]">단위: mΩ / Hz</span>
+            </div>
+            <div class="h-44">
+              <canvas id="bodeChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 커뮤니티 부문 -->
+    <section id="tab-community" class="tab-section hidden space-y-6">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">연구자 커뮤니티</h1>
+        <p class="text-sm text-[#6B7684] mt-1">등가회로 피팅 노하우, 데이터셋 공유 및 질의응답</p>
+      </div>
+
+      <!-- 글쓰기 카드 -->
+      <div class="toss-card p-5 space-y-3">
+        <div class="flex gap-2">
+          <input type="text" id="post-author" placeholder="닉네임 (예: 배터리연구생)" class="toss-input !py-2 text-sm max-w-[200px]" />
+          <select id="post-tag" class="toss-input !py-2 text-sm max-w-[140px]">
+            <option value="질문">질문</option>
+            <option value="데이터공유">데이터공유</option>
+            <option value="자유토론">자유토론</option>
+          </select>
+        </div>
+        <textarea id="post-content" rows="2" placeholder="EIS 측정, DRT 분석, 딥러닝 모델에 대해 자유롭게 이야기를 남겨보세요." class="toss-input text-sm resize-none"></textarea>
+        <div class="flex justify-end">
+          <button onclick="addPost()" class="toss-btn-primary px-5 py-2.5 text-sm">등록하기</button>
+        </div>
+      </div>
+
+      <!-- 게시글 피드 -->
+      <div id="community-list" class="space-y-4"></div>
+    </section>
+
+    <!-- 4. O/X 게임 부문 -->
+    <section id="tab-game" class="tab-section hidden space-y-6">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">EIS 핵심 O/X 퀴즈</h1>
+        <p class="text-sm text-[#6B7684] mt-1">전기화학 임피던스 기본 개념을 가볍게 점검해 보세요</p>
+      </div>
+
+      <div id="quiz-container" class="toss-card p-7 md:p-9">
+        <!-- 진행바 -->
+        <div class="flex items-center justify-between text-xs font-semibold text-[#6B7684] mb-2">
+          <span id="quiz-progress-text">문제 1 / 6</span>
+          <span id="quiz-score-text" class="text-[#3182F6]">현재 점수 0점</span>
+        </div>
+        <div class="w-full h-2 bg-[#F2F4F6] rounded-full overflow-hidden mb-8">
+          <div id="quiz-progress-bar" class="h-full bg-[#3182F6] transition-all duration-300" style="width: 16.6%"></div>
+        </div>
+
+        <!-- 문제 영역 -->
+        <div id="quiz-question-box" class="space-y-7">
+          <h2 id="quiz-question" class="text-xl md:text-2xl font-bold text-[#191F28] leading-snug min-h-[64px]"></h2>
+
+          <div id="quiz-buttons" class="grid grid-cols-2 gap-4">
+            <button onclick="submitAnswer(true)" class="py-7 rounded-2xl bg-[#E8F3FF] hover:bg-[#D0E6FF] text-[#3182F6] text-3xl font-extrabold transition active:scale-95">O</button>
+            <button onclick="submitAnswer(false)" class="py-7 rounded-2xl bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#F04452] text-3xl font-extrabold transition active:scale-95">X</button>
+          </div>
+
+          <!-- 해설 박스 -->
+          <div id="quiz-feedback" class="hidden p-5 rounded-2xl bg-[#F9FAFB] border border-gray-100 space-y-3">
+            <div id="quiz-result-badge" class="text-sm font-bold"></div>
+            <p id="quiz-explanation" class="text-sm text-[#4E5968] leading-relaxed"></p>
+            <button onclick="nextQuestion()" class="toss-btn-primary w-full py-3 text-sm mt-2">다음 문제</button>
+          </div>
+        </div>
+
+        <!-- 최종 결과 영역 -->
+        <div id="quiz-result-box" class="hidden text-center py-6 space-y-5">
+          <div class="text-sm font-semibold text-[#3182F6]">퀴즈 완료</div>
+          <h2 id="final-score-title" class="text-3xl font-extrabold text-[#191F28]">100점</h2>
+          <p id="final-score-desc" class="text-sm text-[#6B7684] max-w-md mx-auto"></p>
+          <button onclick="restartQuiz()" class="toss-btn-primary px-6 py-3 text-sm">다시 도전하기</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 모바일 하단 탭 바 -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 px-3 py-2 flex justify-around z-40">
+    <button onclick="switchTab('articles')" data-tab="articles" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">기사</button>
+    <button onclick="switchTab('deeplearning')" data-tab="deeplearning" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">딥러닝</button>
+    <button onclick="switchTab('community')" data-tab="community" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">커뮤니티</button>
+    <button onclick="switchTab('game')" data-tab="game" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">O/X 퀴즈</button>
+  </nav>
+
+  <!-- 기사 등록 모달 -->
+  <div id="article-write-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-[#191F28]">새 기사 등록</h3>
+        <button onclick="closeModal('article-write-modal')" class="text-[#8B95A1] text-xl">&times;</button>
+      </div>
+      <select id="new-art-cat" class="toss-input text-sm">
+        <option value="배터리 진단">배터리 진단</option>
+        <option value="AI·딥러닝">AI·딥러닝</option>
+        <option value="산업 동향">산업 동향</option>
+      </select>
+      <input type="text" id="new-art-title" placeholder="기사 제목" class="toss-input text-sm" />
+      <input type="text" id="new-art-source" placeholder="출처 또는 저자 (예: Nature Energy)" class="toss-input text-sm" />
+      <textarea id="new-art-body" rows="4" placeholder="핵심 요약 내용을 입력하세요" class="toss-input text-sm resize-none"></textarea>
+      <button onclick="saveArticle()" class="toss-btn-primary w-full py-3 text-sm">등록 완료</button>
+    </div>
+  </div>
+
+  <!-- 기사 상세 보기 모달 -->
+  <div id="article-detail-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-7 space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="detail-cat" class="text-xs font-semibold text-[#3182F6] bg-[#E8F3FF] px-2.5 py-1 rounded-full"></span>
+        <button onclick="closeModal('article-detail-modal')" class="text-[#8B95A1] text-xl">&times;</button>
+      </div>
+      <h3 id="detail-title" class="text-xl font-bold text-[#191F28] leading-snug"></h3>
+      <div id="detail-meta" class="text-xs text-[#8B95A1]"></div>
+      <p id="detail-body" class="text-sm text-[#4E5968] leading-relaxed pt-2 border-t border-gray-100 whitespace-pre-line"></p>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-20 md:bottom-8 left-1/2 -translate-x-1/2 bg-[#191F28] text-white text-sm font-medium px-5 py-3 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    // 상태 데이터
+    let currentCategory = '전체';
+    let articles = [
+      {
+        id: 1,
+        category: 'AI·딥러닝',
+        title: '그래프 신경망(GNN)을 활용한 다중 주파수 EIS 등가회로 자동 추정',
+        source: 'Journal of Power Sources',
+        date: '2026.11.28',
+        summary: '복잡한 리튬이온 배터리의 Nyquist 플롯에서 전문가 개입 없이 R-CPE 소자 파라미터를 98.7% 정확도로 역추정하는 딥러닝 프레임워크가 제안되었습니다.',
+        body: '기존 비선형 최소자승법(CNLS) 기반 등가회로 피팅은 초기값 설정에 따라 로컬 미니마에 빠지는 한계가 있었습니다.\n\n본 연구에서는 주파수 대역별 임피던스 실수부·허수부 데이터를 그래프 구조로 변환한 뒤 GNN을 학습시켜, 0.05초 이내에 정확한 저항 및 정전용량 성분을 분리해 내는 데 성공했습니다.'
+      },
+      {
+        id: 2,
+        category: '배터리 진단',
+        title: '급속 충전 중 리튬 석출(Lithium Plating) 조기 감지를 위한 실시간 EIS 모니터링',
+        source: 'Electrochimica Acta',
+        date: '2026.11.15',
+        summary: '100Hz~1kHz 중주파 영역의 위상각 변화를 추적하여 음극 표면의 리튬 덴드라이트 형성 징후를 사전에 포착하는 기법입니다.',
+        body: '저온 급속 충전 시 발생하는 리튬 석출은 내부 단락과 열폭주의 주요 원인입니다.\n\n연구진은 배터리 관리 시스템(BMS)에 소형 임피던스 측정 회로를 통합해, 충전 중 전하이동 저항(Rct)의 비정상적 급락 패턴을 실시간 감지함으로써 안전성을 크게 높였습니다.'
+      },
+      {
+        id: 3,
+        category: '산업 동향',
+        title: '전기차 사용후 배터리(SOH) 등급 판정 표준에 고속 EIS 검사 도입 확대',
+        source: '배터리 산업 리포트',
+        date: '2026.11.02',
+        summary: '기존 충·방전 사이클 시험에 4시간 이상 소요되던 잔존수명 평가를 3분 이내의 다중 사인파 EIS 측정으로 대체하는 움직임이 가속화되고 있습니다.',
+        body: '사용후 배터리 재제조 및 ESS 재사용 시장이 커지면서 빠른 성능 평가 기술이 핵심 경쟁력으로 떠올랐습니다.\n\n멀티사인(Multi-sine) 여기 신호를 인가해 여러 주파수 응답을 동시에 계측하는 고속 EIS 장비가 국내외 주요 진단 센터에 표준 장비로 채택되고 있습니다.'
+      },
+      {
+        id: 4,
+        category: 'AI·딥러닝',
+        title: '조건부 변분 오토인코더(CVAE) 기반 희소 온도 구간 EIS 합성 데이터 생성',
+        source: 'Energy Storage Materials',
+        date: '2026.10.21',
+        summary: '영하권 극한 환경의 실험 데이터 부족 문제를 해결하기 위해 물리 제약 조건이 반영된 생성형 AI 모델을 적용했습니다.',
+        body: 'Kramers-Kronig 관계식을 손실 함수에 반영한 물리 기반 생성 모델을 통해, 실제 측정이 까다로운 -20°C 이하 환경의 고신뢰성 EIS 합성 데이터를 대량 확보할 수 있게 되었습니다.'
+      }
+    ];
+
+    let posts = [
+      {
+        id: 101,
+        author: '임피던스장인',
+        tag: '데이터공유',
+        time: '2시간 전',
+        content: 'NCM811 파우치 셀 25도/45도 사이클별 EIS CSV 데이터 정리해 두었습니다. DRT 변환 코드 테스트하실 분들 참고하세요!',
+        likes: 14,
+        liked: false,
+        comments: ['정규화 기준 주파수 범위가 어떻게 되나요?', '저도 DRT 분석 중인데 정말 큰 도움이 됩니다!']
+      },
+      {
+        id: 102,
+        author: '전기화학입문',
+        tag: '질문',
+        time: '5시간 전',
+        content: '저주파 영역에서 Warburg 임피던스 기울기가 45도보다 가파르게 올라가는 현상은 전극 다공성 구조 때문일까요?',
+        likes: 8,
+        liked: false,
+        comments: ['맞습니다. 유한 길이 확산(Finite-length diffusion) 경계 조건으로 피팅해 보시면 잘 맞을 거예요.']
+      }
+    ];
+
+    const quizData = [
+      {
+        q: 'Nyquist Plot에서 가로축(X축)은 임피던스의 허수부(-Z\'\')를 나타낸다.',
+        a: false,
+        exp: '가로축(X축)은 실수부(Z\')를 나타내며, 세로축(Y축)이 용량성 리액턴스를 위로 표현하기 위해 허수부에 마이너스를 붙인(-Z\'\') 값을 사용합니다.'
+      },
+      {
+        q: '배터리 온도가 낮아지면 일반적으로 전하이동 저항(Rct) 반원의 크기는 커진다.',
+        a: true,
+        exp: '온도가 하강하면 전극 계면에서의 화학 반응 속도가 느려져 전하이동 저항(Rct)이 급격히 증가하며, Nyquist 플롯의 반원이 크게 확장됩니다.'
+      },
+      {
+        q: '고주파 영역에서 실수축(X축)과 만나는 첫 번째 절편은 주로 전해액 및 집전체 등의 용액 저항(Rs)을 의미한다.',
+        a: true,
+        exp: '매우 높은 주파수에서는 커패시터 성분이 단락(Short)처럼 동작하므로 순수 옴 저항 성분인 Rs(또는 R0)만 남게 됩니다.'
+      },
+      {
+        q: '저주파 영역에서 나타나는 약 45도 기울기의 직선 구간은 리튬 이온의 고체 내 확산(Warburg 임피던스)과 관련이 있다.',
+        a: true,
+        exp: '반무한 확산 조건에서 발생하는 Warburg 임피던스는 실수부와 허수부가 같아 Nyquist 플롯에서 45도 직선 형태로 나타납니다.'
+      },
+      {
+        q: 'EIS 측정은 배터리에 수 암페어(A) 이상의 큰 전류를 인가해 비선형 영역에서 측정해야 정확하다.',
+        a: false,
+        exp: 'EIS는 시스템의 선형성(Linearity)과 정상 상태(Steady-state)를 유지하기 위해 수 mV 수준의 아주 작은 미세 교류 신호를 인가해야 합니다.'
+      },
+      {
+        q: 'Bode Plot은 주파수 변화에 따른 임피던스 크기(|Z|)와 위상각(Phase)의 변화를 직접 확인할 수 있는 그래프다.',
+        a: true,
+        exp: 'Nyquist 플롯은 주파수 정보가 숨겨져 있는 반면, Bode 플롯은 X축이 주파수이므로 대역별 특성을 직관적으로 파악할 수 있습니다.'
+      }
+    ];
+
+    let quizIdx = 0;
+    let quizScore = 0;
+    let nyquistChart = null;
+    let bodeChart = null;
+    let currentEISData = [];
+
+    // 탭 전환
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-white', 'text-[#191F28]', 'shadow-sm');
+          btn.classList.remove('text-[#6B7684]');
+        } else {
+          btn.classList.remove('bg-white', 'text-[#191F28]', 'shadow-sm');
+          btn.classList.add('text-[#6B7684]');
+        }
+      });
+
+      document.querySelectorAll('.mobile-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('text-[#3182F6]');
+          btn.classList.remove('text-[#8B95A1]');
+        } else {
+          btn.classList.remove('text-[#3182F6]');
+          btn.classList.add('text-[#8B95A1]');
+        }
+      });
+
+      if (tabName === 'deeplearning') {
+        setTimeout(() => {
+          if (!nyquistChart) initCharts();
+          updateEIS();
+        }, 30);
+      }
+    }
+
+    // 토스트 메시지
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    // 1. 기사 렌더링 및 필터
+    function filterArticles(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        if (chip.textContent === cat) {
+          chip.className = 'filter-chip active px-4 py-2 rounded-full text-sm font-semibold bg-[#191F28] text-white shrink-0';
+        } else {
+          chip.className = 'filter-chip px-4 py-2 rounded-full text-sm font-semibold bg-white text-[#4E5968] shrink-0';
+        }
+      });
+      renderArticles();
+    }
+
+    function renderArticles() {
+      const keyword = document.getElementById('article-search').value.trim().toLowerCase();
+      const filtered = articles.filter(a => {
+        const matchCat = currentCategory === '전체' || a.category === currentCategory;
+        const matchKey = !keyword || a.title.toLowerCase().includes(keyword) || a.summary.toLowerCase().includes(keyword);
+        return matchCat && matchKey;
+      });
+
+      const list = document.getElementById('article-list');
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="col-span-full toss-card p-10 text-center text-sm text-[#8B95A1]">검색 조건에 맞는 기사가 없습니다.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(a => `
+        <article onclick="openArticleDetail(${a.id})" class="toss-card p-6 cursor-pointer hover:shadow-md transition-shadow flex flex-col justify-between space-y-4">
+          <div class="space-y-2.5">
+            <span class="inline-block text-xs font-semibold text-[#3182F6] bg-[#E8F3FF] px-2.5 py-1 rounded-full">${a.category}</span>
+            <h3 class="text-lg font-bold text-[#191F28] leading-snug">${a.title}</h3>
+            <p class="text-sm text-[#6B7684] line-clamp-2 leading-relaxed">${a.summary}</p>
+          </div>
+          <div class="flex items-center justify-between text-xs text-[#8B95A1] pt-3 border-t border-gray-50">
+            <span>${a.source}</span>
+            <span>${a.date}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openArticleModal() {
+      document.getElementById('article-write-modal').classList.remove('hidden');
+      document.getElementById('article-write-modal').classList.add('flex');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    function saveArticle() {
+      const cat = document.getElementById('new-art-cat').value;
+      const title = document.getElementById('new-art-title').value.trim();
+      const source = document.getElementById('new-art-source').value.trim() || 'EIS Lab 연구팀';
+      const body = document.getElementById('new-art-body').value.trim();
+
+      if (!title || !body) {
+        showToast('제목과 내용을 입력해 주세요.');
+        return;
+      }
+
+      articles.unshift({
+        id: Date.now(),
+        category: cat,
+        title,
+        source,
+        date: '2026.12.10',
+        summary: body.slice(0, 90) + (body.length > 90 ? '...' : ''),
+        body
+      });
+
+      document.getElementById('new-art-title').value = '';
+      document.getElementById('new-art-source').value = '';
+      document.getElementById('new-art-body').value = '';
+      closeModal('article-write-modal');
+      renderArticles();
+      showToast('새 기사가 등록되었습니다.');
+    }
+
+    function openArticleDetail(id) {
+      const art = articles.find(a => a.id === id);
+      if (!art) return;
+      document.getElementById('detail-cat').textContent = art.category;
+      document.getElementById('detail-title').textContent = art.title;
+      document.getElementById('detail-meta').textContent = `${art.source} · ${art.date}`;
+      document.getElementById('detail-body').textContent = art.body;
+      document.getElementById('article-detail-modal').classList.remove('hidden');
+      document.getElementById('article-detail-modal').classList.add('flex');
+    }
+
+    // 2. 딥러닝 EIS 그래프 시뮬레이션
+    function initCharts() {
+      const ctxN = document.getElementById('nyquistChart').getContext('2d');
+      nyquistChart = new Chart(ctxN, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: '생성된 EIS 스펙트럼',
+            data: [],
+            borderColor: '#3182F6',
+            backgroundColor: '#3182F6',
+            showLine: true,
+            tension: 0.35,
+            pointRadius: 3,
+            borderWidth: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: "Z' (mΩ)", color: '#6B7684' }, grid: { color: '#F2F4F6' } },
+            y: { title: { display: true, text: "-Z'' (mΩ)", color: '#6B7684' }, grid: { color: '#F2F4F6' }, min: 0 }
+          }
+        }
+      });
+
+      const ctxB = document.getElementById('bodeChart').getContext('2d');
+      bodeChart = new Chart(ctxB, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: '|Z| (mΩ)',
+            data: [],
+            borderColor: '#191F28',
+            backgroundColor: 'rgba(25, 31, 40, 0.06)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: '#8B95A1' } },
+            y: { grid: { color: '#F2F4F6' }, ticks: { color: '#8B95A1' } }
+          }
+        }
+      });
+    }
+
+    function applyPreset(type) {
+      if (type === 'normal') {
+        document.getElementById('param-soh').value = 96;
+        document.getElementById('param-temp').value = 25;
+        document.getElementById('param-rs').value = 11;
+        document.getElementById('param-rct').value = 24;
+      } else if (type === 'aged') {
+        document.getElementById('param-soh').value = 68;
+        document.getElementById('param-temp').value = 25;
+        document.getElementById('param-rs').value = 26;
+        document.getElementById('param-rct').value = 78;
+      } else if (type === 'cold') {
+        document.getElementById('param-soh').value = 92;
+        document.getElementById('param-temp').value = -5;
+        document.getElementById('param-rs').value = 22;
+        document.getElementById('param-rct').value = 95;
+      }
+      updateEIS();
+      showToast('프리셋 파라미터가 적용되었습니다.');
+    }
+
+    function updateEIS() {
+      const soh = Number(document.getElementById('param-soh').value);
+      const temp = Number(document.getElementById('param-temp').value);
+      const rsBase = Number(document.getElementById('param-rs').value);
+      const rctBase = Number(document.getElementById('param-rct').value);
+
+      document.getElementById('val-soh').textContent = `${soh}%`;
+      document.getElementById('val-temp').textContent = `${temp}°C`;
+      document.getElementById('val-rs').textContent = `${rsBase.toFixed(1)} mΩ`;
+      document.getElementById('val-rct').textContent = `${rctBase.toFixed(1)} mΩ`;
+
+      // 물리 기반 Randles + Warburg 근사 모델
+      const agingFactor = 1 + (100 - soh) * 0.015;
+      const tempFactor = Math.exp((25 - temp) * 0.025);
+      const rs = rsBase * (1 + (100 - soh) * 0.005);
+      const rct = rctBase * agingFactor * tempFactor * 0.6;
+      const cdl = 0.0025;
+      const sigma = 4.5 * agingFactor;
+
+      const nyquistPoints = [];
+      const bodeLabels = [];
+      const bodeMags = [];
+      currentEISData = [];
+
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const logF = 4 - (i / steps) * 6; // 10^4 Hz -> 10^-2 Hz
+        const freq = Math.pow(10, logF);
+        const w = 2 * Math.PI * freq;
+
+        // Warburg 확산 성분 (저주파에서 활성화)
+        const zw = sigma / Math.sqrt(w);
+        const zFaradaicReal = rct + zw;
+        const zFaradaicImag = -zw;
+
+        // 병렬 Cdl 합성
+        const denom = Math.pow(1 - w * cdl * zFaradaicImag, 2) + Math.pow(w * cdl * zFaradaicReal, 2);
+        const zReal = rs + (zFaradaicReal * (1 - w * cdl * zFaradaicImag) + zFaradaicImag * (w * cdl * zFaradaicReal)) / denom;
+        const zImag = (zFaradaicImag * (1 - w * cdl * zFaradaicImag) - zFaradaicReal * (w * cdl * zFaradaicReal)) / denom;
+
+        const minusZImag = Math.max(0, -zImag);
+        const mag = Math.sqrt(zReal * zReal + zImag * zImag);
+
+        nyquistPoints.push({ x: Number(zReal.toFixed(2)), y: Number(minusZImag.toFixed(2)) });
+        bodeLabels.push(freq >= 1 ? `${freq.toFixed(0)}Hz` : `${freq.toFixed(2)}Hz`);
+        bodeMags.push(Number(mag.toFixed(2)));
+        currentEISData.push({ freq: freq.toFixed(4), zReal: zReal.toFixed(3), minusZImag: minusZImag.toFixed(3), mag: mag.toFixed(3) });
+      }
+
+      if (nyquistChart && bodeChart) {
+        nyquistChart.data.datasets[0].data = nyquistPoints;
+        nyquistChart.update('none');
+
+        bodeChart.data.labels = bodeLabels;
+        bodeChart.data.datasets[0].data = bodeMags;
+        bodeChart.update('none');
+      }
+    }
+
+    function downloadCSV() {
+      if (!currentEISData.length) return;
+      const header = 'Frequency(Hz),Z_real(mOhm),-Z_imag(mOhm),Magnitude(mOhm)\n';
+      const rows = currentEISData.map(r => `${r.freq},${r.zReal},${r.minusZImag},${r.mag}`).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `EIS_Synthetic_SOH${document.getElementById('param-soh').value}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 파일이 저장되었습니다.');
+    }
+
+    // 3. 커뮤니티
+    function renderPosts() {
+      const container = document.getElementById('community-list');
+      container.innerHTML = posts.map(p => `
+        <div class="toss-card p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-[#191F28]">${p.author}</span>
+              <span class="text-xs font-semibold text-[#3182F6] bg-[#E8F3FF] px-2 py-0.5 rounded-md">${p.tag}</span>
+            </div>
+            <span class="text-xs text-[#8B95A1]">${p.time}</span>
+          </div>
+
+          <p class="text-sm text-[#333D4B] leading-relaxed whitespace-pre-line">${p.content}</p>
+
+          <div class="flex items-center gap-4 pt-2">
+            <button onclick="toggleLike(${p.id})" class="text-xs font-semibold px-3 py-1.5 rounded-full transition ${p.liked ? 'bg-[#E8F3FF] text-[#3182F6]' : 'bg-[#F2F4F6] text-[#4E5968]'}">
+              공감 ${p.likes}
+            </button>
+            <span class="text-xs text-[#8B95A1]">댓글 ${p.comments.length}</span>
+          </div>
+
+          <!-- 댓글 영역 -->
+          <div class="bg-[#F9FAFB] rounded-2xl p-4 space-y-2.5">
+            ${p.comments.map(c => `<div class="text-xs text-[#4E5968] leading-relaxed">• ${c}</div>`).join('')}
+            <div class="flex gap-2 pt-1">
+              <input type="text" id="comment-input-${p.id}" placeholder="댓글 남기기" class="toss-input !py-2 !bg-white text-xs" onkeydown="if(event.key==='Enter') addComment(${p.id})" />
+              <button onclick="addComment(${p.id})" class="toss-btn-secondary px-3.5 py-2 text-xs shrink-0">등록</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addPost() {
+      const author = document.getElementById('post-author').value.trim() || '익명연구원';
+      const tag = document.getElementById('post-tag').value;
+      const content = document.getElementById('post-content').value.trim();
+
+      if (!content) {
+        showToast('게시글 내용을 입력해 주세요.');
+        return;
+      }
+
+      posts.unshift({
+        id: Date.now(),
+        author,
+        tag,
+        time: '방금 전',
+        content,
+        likes: 0,
+        liked: false,
+        comments: []
+      });
+
+      document.getElementById('post-content').value = '';
+      renderPosts();
+      showToast('글이 등록되었습니다.');
+    }
+
+    function toggleLike(id) {
+      const post = posts.find(p => p.id === id);
+      if (!post) return;
+      post.liked = !post.liked;
+      post.likes += post.liked ? 1 : -1;
+      renderPosts();
+    }
+
+    function addComment(id) {
+      const input = document.getElementById(`comment-input-${id}`);
+      const text = input.value.trim();
+      if (!text) return;
+      const post = posts.find(p => p.id === id);
+      if (post) {
+        post.comments.push(text);
+        renderPosts();
+        showToast('댓글이 등록되었습니다.');
+      }
+    }
+
+    // 4. O/X 퀴즈
+    function renderQuiz() {
+      const total = quizData.length;
+      document.getElementById('quiz-progress-text').textContent = `문제 ${quizIdx + 1} / ${total}`;
+      document.getElementById('quiz-score-text').textContent = `현재 점수 ${quizScore}점`;
+      document.getElementById('quiz-progress-bar').style.width = `${((quizIdx + 1) / total) * 100}%`;
+
+      document.getElementById('quiz-question').textContent = quizData[quizIdx].q;
+      document.getElementById('quiz-buttons').classList.remove('hidden');
+      document.getElementById('quiz-feedback').classList.add('hidden');
+    }
+
+    function submitAnswer(userChoice) {
+      const current = quizData[quizIdx];
+      const isCorrect = userChoice === current.a;
+      if (isCorrect) quizScore += 100;
+
+      document.getElementById('quiz-score-text').textContent = `현재 점수 ${quizScore}점`;
+      document.getElementById('quiz-buttons').classList.add('hidden');
+
+      const badge = document.getElementById('quiz-result-badge');
+      badge.textContent = isCorrect ? '정답입니다! (+100점)' : `아쉬워요! 정답은 ${current.a ? 'O' : 'X'}입니다.`;
+      badge.className = `text-sm font-bold ${isCorrect ? 'text-[#3182F6]' : 'text-[#F04452]'}`;
+
+      document.getElementById('quiz-explanation').textContent = current.exp;
+      document.getElementById('quiz-feedback').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      quizIdx++;
+      if (quizIdx < quizData.length) {
+        renderQuiz();
+      } else {
+        document.getElementById('quiz-question-box').classList.add('hidden');
+        document.getElementById('quiz-result-box').classList.remove('hidden');
+        document.getElementById('final-score-title').textContent = `${quizScore}점 / ${quizData.length * 100}점`;
+        document.getElementById('final-score-desc').textContent =
+          quizScore >= 500
+            ? 'EIS 스펙트럼 해석과 전기화학 원리를 완벽하게 이해하고 계시네요!'
+            : '핵심 개념을 한 번 더 복습하면 완벽하게 마스터할 수 있습니다.';
+      }
+    }
+
+    function restartQuiz() {
+      quizIdx = 0;
+      quizScore = 0;
+      document.getElementById('quiz-result-box').classList.add('hidden');
+      document.getElementById('quiz-question-box').classList.remove('hidden');
+      renderQuiz();
+    }
+
+    // 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('articles');
+      renderArticles();
+      renderPosts();
+      renderQuiz();
+    });
+  </script>
+</body>
+</html>
