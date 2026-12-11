@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UBESS AIR — 글로벌 사용후 배터리 ESS 수출 · EIS 진단 플랫폼</title>
+  <!-- Pretendard 폰트 및 Tailwind CSS, Chart.js CDN 로드 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* 기본 폰트 및 배경/카드 테마 */
+    * { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      background: linear-gradient(180deg, #EBF3FE 0%, #F4F7FB 280px, #F2F4F6 100%);
+      color: #191F28;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+    .toss-card {
+      background: #FFFFFF;
+      border-radius: 24px;
+      border: 1px solid rgba(49, 130, 246, 0.08);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03);
+    }
+    .boarding-pass {
+      position: relative;
+      background: #FFFFFF;
+      border-radius: 24px;
+      border: 1px solid rgba(49, 130, 246, 0.12);
+      box-shadow: 0 8px 24px rgba(49, 130, 246, 0.06);
+    }
+    .toss-btn-primary {
+      background: #3182F6;
+      color: #FFFFFF;
+      border-radius: 14px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .toss-btn-primary:hover { background: #1B64DA; }
+    .toss-btn-primary:active { transform: scale(0.97); }
+    .toss-btn-secondary {
+      background: #F2F4F6;
+      color: #4E5968;
+      border-radius: 14px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .toss-btn-secondary:hover { background: #E5E8EB; }
+    .toss-btn-secondary:active { transform: scale(0.97); }
+    .toss-input {
+      background: #F9FAFB;
+      border: 1px solid #E5E8EB;
+      border-radius: 14px;
+      padding: 11px 14px;
+      width: 100%;
+      font-size: 14px;
+      color: #191F28;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .toss-input:focus { border-color: #3182F6; background: #FFFFFF; }
+
+    /* 범위 슬라이더 커스텀 */
+    input[type="range"] { -webkit-appearance: none; width: 100%; height: 6px; background: #E5E8EB; border-radius: 999px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #3182F6; cursor: pointer; box-shadow: 0 2px 6px rgba(49, 130, 246, 0.35); }
+
+    /* 비행기 아이콘 부유 애니메이션 */
+    @keyframes floatPlane {
+      0%, 100% { transform: translateY(0px) translateX(0px); }
+      50% { transform: translateY(-2px) translateX(3px); }
+    }
+    .plane-fly { display: inline-block; animation: floatPlane 2.6s ease-in-out infinite; }
+
+    /* 상단 3대 수출 대륙 배너 */
+    .flight-banner {
+      background: linear-gradient(118deg, #123B78 0%, #1765C5 58%, #3182F6 100%) !important;
+      color: #FFFFFF !important;
+      border: 0 !important;
+      box-shadow: 0 14px 32px rgba(30, 94, 180, 0.18);
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+    }
+    .flight-banner::after {
+      content: "";
+      position: absolute;
+      width: 230px;
+      height: 230px;
+      right: 12%;
+      top: -145px;
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 50%;
+      box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.025);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    /* 반응형 및 텍스트 줄바꿈 보정 */
+    main, #tab-articles, #article-list, #article-list article { min-width: 0; }
+    #article-list article { overflow-wrap: anywhere; }
+    #article-list h3, #article-list p { overflow-wrap: anywhere; word-break: keep-all; }
+    @media (max-width: 639px) {
+      main { padding-left: 16px !important; padding-right: 16px !important; }
+      #tab-articles > div:first-child h1 { font-size: 21px; }
+      #article-list { grid-template-columns: minmax(0, 1fr); }
+      #article-list article { padding: 20px; }
+      .flight-banner { padding: 16px !important; border-radius: 20px !important; }
+    }
+  </style>
+</head>
+<body class="pb-24 md:pb-12">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-blue-100/70">
+    <div class="max-w-4xl mx-auto px-5 h-16 flex items-center justify-between">
+      <button type="button" onclick="switchTab('articles')" class="flex items-center gap-2.5 text-left">
+        <div class="w-8 h-8 rounded-xl bg-[#3182F6] text-white flex items-center justify-center text-sm shadow-sm">
+          <span class="plane-fly">✈️</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-base font-extrabold tracking-tight text-[#191F28]">UBESS AIR</span>
+            <span class="text-[10px] font-bold tracking-wider text-[#3182F6] bg-[#E8F3FF] px-2 py-0.5 rounded-full">GLOBAL ESS</span>
+          </div>
+          <p class="text-[11px] text-[#6B7684] hidden sm:block">사용후 배터리 ESS 수출 · EIS 정밀 진단</p>
+        </div>
+      </button>
+
+      <!-- 데스크톱 3개 탭 내비게이션 -->
+      <nav class="hidden md:flex items-center gap-1 bg-[#F2F4F6] p-1 rounded-2xl">
+        <button type="button" onclick="switchTab('articles')" data-tab="articles" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">기사</button>
+        <button type="button" onclick="switchTab('export')" data-tab="export" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">수출</button>
+        <button type="button" onclick="switchTab('diagnosis')" data-tab="diagnosis" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold transition-all">진단</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 상단 3대 수출 대륙 배너 -->
+  <div class="max-w-4xl mx-auto px-5 pt-6">
+    <div class="boarding-pass flight-banner px-4 py-4 sm:px-6 sm:py-5">
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <!-- 아프리카 -->
+        <button type="button" onclick="openContinentExport('AF')" class="group flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/20 rounded-2xl py-3 px-2 sm:px-4 transition">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 64 64" class="w-8 h-8 text-white fill-current" aria-hidden="true">
+              <path d="M24 8c5-1 11 1 14 5 2 3 4 4 8 5 3 1 4 4 2 7-2 3-4 5-4 9 0 4-3 9-6 13-2 3-3 8-6 9-3 1-5-2-6-6-1-4-2-7-4-9-2-2-6-2-9-4-3-2-4-7-2-11 2-4 3-7 5-11 2-4 4-6 8-7z"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-lg font-extrabold tracking-tight text-white">아프리카</span>
+        </button>
+
+        <!-- 아시아 -->
+        <button type="button" onclick="openContinentExport('AS')" class="group flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/20 rounded-2xl py-3 px-2 sm:px-4 transition">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 64 64" class="w-8 h-8 text-white fill-current" aria-hidden="true">
+              <path d="M12 20c4-5 12-8 20-8 9 0 18 3 22 8 3 4 1 9-3 12-3 2-5 5-4 9 1 3-2 5-5 4-2-1-4-4-6-3-2 1-2 5-4 6-3 1-5-2-6-5-1-3-4-4-7-3-3 1-6-1-7-4-1-3-3-6-2-9 1-3 0-5 2-7z"/>
+              <circle cx="46" cy="46" r="2.5"/><circle cx="51" cy="43" r="2"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-lg font-extrabold tracking-tight text-white">아시아</span>
+        </button>
+
+        <!-- 남아메리카 -->
+        <button type="button" onclick="openContinentExport('SA')" class="group flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3.5 bg-white/15 hover:bg-white/25 active:scale-[0.98] border border-white/20 rounded-2xl py-3 px-2 sm:px-4 transition">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 64 64" class="w-8 h-8 text-white fill-current" aria-hidden="true">
+              <path d="M25 7c4 0 8 3 11 6 4 3 10 5 12 9 2 4-1 9-4 13-3 4-6 8-8 13-2 4-3 9-6 10-2 0-3-3-3-7 0-5 1-10-1-14-2-4-6-7-7-12-1-5 1-11 3-15 1-2 2-3 3-3z"/>
+            </svg>
+          </div>
+          <span class="text-sm sm:text-lg font-extrabold tracking-tight text-white">남아메리카</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 콘텐츠 컨테이너 -->
+  <main class="max-w-4xl mx-auto px-5 pt-6">
+
+    <!-- 1. 기사 탭 -->
+    <section id="tab-articles" class="tab-section space-y-5">
+      <div class="flex items-center justify-between gap-4">
+        <h1 class="text-xl font-bold text-[#191F28]">배터리 기사</h1>
+        <button type="button" onclick="openArticleModal()" class="toss-btn-primary px-4 py-2.5 text-sm shrink-0">+ 기사 추가</button>
+      </div>
+
+      <!-- 독립 키워드 검색창 -->
+      <div>
+        <input type="text" id="article-search" oninput="renderArticles()" placeholder="등록한 배터리 기사 키워드 검색" class="toss-input !bg-white text-sm" />
+      </div>
+
+      <!-- 기사 카드 그리드 -->
+      <div id="article-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 2. 수출 탭 (아프리카 · 아시아 · 남아메리카 3대 권역 가이드) -->
+    <section id="tab-export" class="tab-section hidden space-y-6">
+      <div>
+        <div class="text-xs font-bold text-[#3182F6] mb-1">EXPORT DESTINATIONS · 대륙별 수출 노선</div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">수출 대륙별 인증 · EIS 가이드</h1>
+        <p class="text-sm text-[#6B7684] mt-1">아프리카, 아시아, 남아메리카 중 수출 대상 지역을 선택해 주요 국가 및 EIS 기준을 확인하세요</p>
+      </div>
+
+      <!-- 3대 대륙 선택 버튼 -->
+      <div class="grid grid-cols-3 gap-3" id="continent-selector"></div>
+
+      <!-- 선택된 대륙 상세 보딩패스 카드 -->
+      <div id="continent-detail-card" class="boarding-pass p-6 md:p-7 space-y-5"></div>
+    </section>
+
+    <!-- 3. 진단 탭 (EIS 정밀진단 및 AI 등급 판정) -->
+    <section id="tab-diagnosis" class="tab-section hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-[#3182F6] mb-1">CARGO CHECK-IN · 선적 전 AI 진단</div>
+          <h1 class="text-2xl font-bold tracking-tight text-[#191F28]">EIS 정밀진단 · AI 등급 판정</h1>
+          <p class="text-sm text-[#6B7684] mt-1">셀 상태 변수 기반 Nyquist · Bode 스펙트럼 합성 및 수출 등급 판정</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="applyPreset('gradeA')" class="toss-btn-secondary px-3.5 py-2 text-xs bg-white">A등급 (고출력)</button>
+          <button type="button" onclick="applyPreset('gradeB')" class="toss-btn-secondary px-3.5 py-2 text-xs bg-white">B등급 (아프리카 표준)</button>
+          <button type="button" onclick="applyPreset('hold')" class="toss-btn-secondary px-3.5 py-2 text-xs bg-white">선적 보류 (열화 셀)</button>
+        </div>
+      </div>
+
+      <!-- 수출 등급 판정 배너 -->
+      <div id="export-verdict-banner" class="boarding-pass p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-l-[#3182F6]">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span id="export-grade-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#E8F3FF] text-[#3182F6]">BOARDING PASS · GRADE A</span>
+            <span class="text-xs text-[#8B95A1]">IEC 62933-5-2 / UN 38.3 기준 모사</span>
+          </div>
+          <p id="export-grade-desc" class="text-sm font-medium text-[#191F28]">아프리카·아시아·남아메리카 대형 계통연계 및 상업용 UBESS 수출 적합 사양입니다.</p>
+        </div>
+        <div class="sm:border-l sm:border-dashed sm:border-gray-200 sm:pl-5 text-left sm:text-right shrink-0">
+          <div class="text-[11px] font-semibold text-[#8B95A1]">DESTINATION</div>
+          <div id="export-region-text" class="text-sm font-extrabold text-[#3182F6]">AFRICA · ASIA · S.AMERICA</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 좌측 파라미터 제어 카드 -->
+        <div class="lg:col-span-5 toss-card p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <span class="text-base font-bold text-[#191F28]">수하물(모듈) 상태 입력</span>
+            <span id="model-badge" class="text-xs font-semibold text-[#3182F6] bg-[#E8F3FF] px-2.5 py-1 rounded-full">CVAE-EIS v3.1</span>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">잔존수명 (SOH)</span>
+                <span id="val-soh" class="font-bold text-[#3182F6]">88%</span>
+              </div>
+              <input type="range" id="param-soh" min="50" max="100" value="88" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">현지 운용 온도</span>
+                <span id="val-temp" class="font-bold text-[#191F28]">32°C</span>
+              </div>
+              <input type="range" id="param-temp" min="-10" max="50" value="32" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">용액·접촉 저항 (R<sub>s</sub>)</span>
+                <span id="val-rs" class="font-bold text-[#191F28]">13.5 mΩ</span>
+              </div>
+              <input type="range" id="param-rs" min="5" max="45" step="0.5" value="13.5" oninput="updateEIS()" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-[#4E5968] font-medium">전하이동 저항 (R<sub>ct</sub>)</span>
+                <span id="val-rct" class="font-bold text-[#191F28]">28.0 mΩ</span>
+              </div>
+              <input type="range" id="param-rct" min="10" max="120" step="1" value="28" oninput="updateEIS()" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-dashed border-gray-200 flex items-center justify-between text-xs text-[#6B7684]">
+            <span>배터리 여권 신뢰도: <strong class="text-[#191F28]">99.4%</strong></span>
+            <span>10mHz ~ 10kHz</span>
+          </div>
+
+          <button type="button" onclick="downloadCSV()" class="toss-btn-primary w-full py-3 text-sm">수출 통관용 EIS 성적서 (CSV) 발권</button>
+        </div>
+
+        <!-- 우측 Nyquist 및 Bode 차트 카드 -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="toss-card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold text-[#191F28]">Nyquist Plot (Z' vs -Z'')</h2>
+              <span class="text-xs text-[#8B95A1]">단위: mΩ</span>
+            </div>
+            <div class="h-60">
+              <canvas id="nyquistChart"></canvas>
+            </div>
+          </div>
+
+          <div class="toss-card p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold text-[#191F28]">Bode Magnitude Plot (|Z| vs Freq)</h2>
+              <span class="text-xs text-[#8B95A1]">단위: mΩ / Hz</span>
+            </div>
+            <div class="h-44">
+              <canvas id="bodeChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 모바일 하단 3개 탭 바 -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-gray-100 px-3 py-2 flex justify-around z-40">
+    <button type="button" onclick="switchTab('articles')" data-tab="articles" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">기사</button>
+    <button type="button" onclick="switchTab('export')" data-tab="export" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">수출</button>
+    <button type="button" onclick="switchTab('diagnosis')" data-tab="diagnosis" class="mobile-tab flex flex-col items-center py-1 px-3 text-xs font-semibold">진단</button>
+  </nav>
+
+  <!-- 배터리 기사 추가 모달 -->
+  <div id="article-write-modal" class="fixed inset-0 bg-black/45 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 my-8 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-[#191F28]">배터리 기사 추가</h3>
+        <button type="button" onclick="closeModal('article-write-modal')" class="text-[#8B95A1] text-2xl leading-none">&times;</button>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-[#6B7684] mb-1 block">기사 제목</label>
+        <input type="text" id="new-art-title" placeholder="기사 제목을 입력하세요" class="toss-input text-sm" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-[#6B7684] mb-1 block">출처</label>
+        <input type="text" id="new-art-source" placeholder="언론사 또는 논문 출처 (선택)" class="toss-input text-sm" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-[#6B7684] mb-1 block">기사 내용</label>
+        <textarea id="new-art-body" rows="6" placeholder="기사 내용이나 요약을 입력하세요" class="toss-input text-sm resize-y leading-relaxed"></textarea>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-[#6B7684] mb-1 block">원문 링크 (선택)</label>
+        <input type="url" id="new-art-url" placeholder="https://" class="toss-input text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('article-write-modal')" class="toss-btn-secondary px-5 py-2.5 text-sm">취소</button>
+        <button type="button" onclick="saveArticle()" class="toss-btn-primary px-6 py-2.5 text-sm">기사 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 기사 상세 보기 모달 -->
+  <div id="article-detail-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-7 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="detail-title" class="text-xl font-bold text-[#191F28] leading-snug"></h3>
+        <button type="button" onclick="closeModal('article-detail-modal')" class="text-[#8B95A1] text-2xl leading-none shrink-0">&times;</button>
+      </div>
+      <div id="detail-meta" class="text-xs text-[#8B95A1]"></div>
+      <p id="detail-body" class="text-sm text-[#4E5968] leading-relaxed pt-2 border-t border-gray-100 whitespace-pre-line max-h-80 overflow-y-auto"></p>
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button id="detail-delete-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#FFEBEE] text-[#F04452] hover:bg-[#FFCDD2] transition">기사 삭제</button>
+        <a id="detail-link-anchor" href="#" target="_blank" rel="noopener noreferrer" class="hidden toss-btn-secondary px-4 py-2.5 text-xs items-center justify-center gap-1.5">
+          <span>원문 기사 열기</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-20 md:bottom-8 left-1/2 -translate-x-1/2 bg-[#191F28] text-white text-sm font-medium px-5 py-3 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    // 1. 배터리 기사 저장소 (초기에는 비어 있으며, 등록한 기사는 localStorage에 영구 저장됨)
+    const STORAGE_KEY = 'ubess_air_saved_articles_v1';
+    let articles = [];
+
+    function loadArticlesFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        articles = saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        articles = [];
+      }
+    }
+
+    function persistArticlesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(articles));
+      } catch (e) {
+        showToast('브라우저 저장 공간이 부족합니다.');
+      }
+    }
+
+    // 2. 3대 수출 대륙 데이터 (아프리카 · 아시아 · 남아메리카 + SVG 실루엣)
+    let selectedContinentCode = 'AF';
+    const exportContinents = [
+      {
+        code: 'AF',
+        name: '아프리카',
+        enName: 'AFRICA',
+        route: 'ICN ✈️ NBO · LOS · JNB',
+        svgPath: '<path d="M24 8c5-1 11 1 14 5 2 3 4 4 8 5 3 1 4 4 2 7-2 3-4 5-4 9 0 4-3 9-6 13-2 3-3 8-6 9-3 1-5-2-6-6-1-4-2-7-4-9-2-2-6-2-9-4-3-2-4-7-2-11 2-4 3-7 5-11 2-4 4-6 8-7z"/>',
+        countries: '케냐 · 나이지리아 · 남아공 · 모로코 · 탄자니아',
+        gradeReq: 'GRADE B 이상 (SOH 73%↑)',
+        cert: 'UN 38.3 · IEC 62619 · KEBS / SONCAP / NRCS',
+        climate: '열대·고온건조 기후 (20°C ~ 43°C)',
+        eisFocus: '디젤 발전기 대체 오프그리드 미니그리드 및 통신기지국 고온 운용 대비 전하이동 저항(Rct 55mΩ 이하) 및 모듈 간 저항 편차 균일성 검증',
+        application: '농촌 오프그리드 태양광 미니그리드, 통신 기지국, 정전 대비 상업용 ESS'
+      },
+      {
+        code: 'AS',
+        name: '아시아',
+        enName: 'ASIA',
+        route: 'ICN ✈️ SGN · JKT · MNL',
+        svgPath: '<path d="M12 20c4-5 12-8 20-8 9 0 18 3 22 8 3 4 1 9-3 12-3 2-5 5-4 9 1 3-2 5-5 4-2-1-4-4-6-3-2 1-2 5-4 6-3 1-5-2-6-5-1-3-4-4-7-3-3 1-6-1-7-4-1-3-3-6-2-9 1-3 0-5 2-7z"/><circle cx="46" cy="46" r="2.5"/><circle cx="51" cy="43" r="2"/>',
+        countries: '베트남 · 인도네시아 · 필리핀 · 태국 · 인도',
+        gradeReq: 'GRADE B 이상 (SOH 72%↑)',
+        cert: 'UN 38.3 · IEC 62619 · TIS / BIS / 현지 전력청 인증',
+        climate: '고온다습 열대몬순 기후 (26°C ~ 40°C, 습도 85%)',
+        eisFocus: '고온·고습 산업단지 지붕형 태양광(Rooftop PV) 연계 및 도서지역 마이크로그리드 대비 전해액 고갈·SEI 피막 저항 증가 억제 선별',
+        application: '산업단지 공장 피크저감 ESS, 섬 지역 태양광 마이크로그리드'
+      },
+      {
+        code: 'SA',
+        name: '남아메리카',
+        enName: 'SOUTH AMERICA',
+        route: 'ICN ✈️ GRU · SCL · BOG',
+        svgPath: '<path d="M25 7c4 0 8 3 11 6 4 3 10 5 12 9 2 4-1 9-4 13-3 4-6 8-8 13-2 4-3 9-6 10-2 0-3-3-3-7 0-5 1-10-1-14-2-4-6-7-7-12-1-5 1-11 3-15 1-2 2-3 3-3z"/>',
+        countries: '브라질 · 칠레 · 콜롬비아 · 페루',
+        gradeReq: 'GRADE A/B (SOH 76%↑)',
+        cert: 'UN 38.3 · IEC 62933-5-2 · INMETRO(브라질) · SEC(칠레)',
+        climate: '고산 건조·아열대 기후 (5°C ~ 38°C, 큰 일교차)',
+        eisFocus: '칠레 아타카마 태양광 단지 및 브라질 분산형 전원용 일교차·고출력 충방전 대비 용액 저항(Rs) 및 리튬 석출 위상각 정밀 검사',
+        application: '대규모 태양광·풍력 발전소 연계 ESS, 광산 및 농촌 분산전원'
+      }
+    ];
+
+    let nyquistChart = null;
+    let bodeChart = null;
+    let currentEISData = [];
+
+    // 상단 배너에서 특정 대륙 클릭 시 수출 탭 해당 대륙으로 바로 이동
+    function openContinentExport(code) {
+      selectedContinentCode = code;
+      switchTab('export');
+      renderContinents();
+    }
+
+    // 상단 및 모바일 하단 탭 전환 로직
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+      const targetTab = document.getElementById(`tab-${tabName}`);
+      if (targetTab) targetTab.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('bg-white', 'text-[#191F28]', 'shadow-sm');
+          btn.classList.remove('text-[#6B7684]');
+        } else {
+          btn.classList.remove('bg-white', 'text-[#191F28]', 'shadow-sm');
+          btn.classList.add('text-[#6B7684]');
+        }
+      });
+
+      document.querySelectorAll('.mobile-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('text-[#3182F6]');
+          btn.classList.remove('text-[#8B95A1]');
+        } else {
+          btn.classList.remove('text-[#3182F6]');
+          btn.classList.add('text-[#8B95A1]');
+        }
+      });
+
+      if (tabName === 'diagnosis') {
+        setTimeout(() => {
+          if (!nyquistChart) initCharts();
+          updateEIS();
+        }, 30);
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    // 1. 배터리 기사 렌더링 (저장된 기사 목록 표시 및 키워드 검색)
+    function renderArticles() {
+      const keyword = document.getElementById('article-search').value.trim().toLowerCase();
+      const filtered = articles.filter(a => {
+        return !keyword ||
+          a.title.toLowerCase().includes(keyword) ||
+          a.summary.toLowerCase().includes(keyword) ||
+          a.body.toLowerCase().includes(keyword) ||
+          a.source.toLowerCase().includes(keyword);
+      });
+
+      const list = document.getElementById('article-list');
+      if (articles.length === 0) {
+        list.innerHTML = `
+          <div class="col-span-full toss-card p-12 text-center space-y-2">
+            <p class="text-sm font-semibold text-[#4E5968]">등록된 배터리 기사가 없습니다.</p>
+            <p class="text-xs text-[#8B95A1]">우측 상단의 <strong>+ 기사 추가</strong> 버튼으로 기사를 올리면 브라우저에 자동 저장됩니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="col-span-full toss-card p-10 text-center text-sm text-[#8B95A1]">검색어와 일치하는 기사가 없습니다.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(a => `
+        <article onclick="openArticleDetail(${a.id})" class="toss-card p-6 cursor-pointer hover:shadow-md transition-shadow flex flex-col justify-between space-y-4 min-w-0">
+          <div class="space-y-2">
+            ${a.url ? `<div><span class="text-[11px] font-medium text-[#3182F6] bg-[#E8F3FF] px-2 py-0.5 rounded-md">원문 링크 ↗</span></div>` : ''}
+            <h3 class="text-lg font-bold text-[#191F28] leading-snug">${escapeHTML(a.title)}</h3>
+            <p class="text-sm text-[#6B7684] line-clamp-2 leading-relaxed">${escapeHTML(a.summary)}</p>
+          </div>
+          <div class="flex items-center justify-between text-xs text-[#8B95A1] pt-3 border-t border-gray-50">
+            <span class="truncate max-w-[180px]">${escapeHTML(a.source)}</span>
+            <span>${escapeHTML(a.date)}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function openArticleModal() {
+      const modal = document.getElementById('article-write-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveArticle() {
+      const title = document.getElementById('new-art-title').value.trim();
+      const source = document.getElementById('new-art-source').value.trim() || '출처 미입력';
+      const body = document.getElementById('new-art-body').value.trim();
+      let url = document.getElementById('new-art-url').value.trim();
+
+      if (!title || !body) {
+        showToast('기사 제목과 내용을 입력해 주세요.');
+        return;
+      }
+      if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+
+      articles.unshift({
+        id: Date.now(),
+        title,
+        source,
+        date: new Date().toLocaleDateString('ko-KR').replace(/\. /g, '.').replace(/\.$/, ''),
+        url,
+        summary: body.replace(/\n+/g, ' ').slice(0, 95) + (body.length > 95 ? '...' : ''),
+        body
+      });
+
+      persistArticlesToStorage();
+
+      ['new-art-url', 'new-art-title', 'new-art-source', 'new-art-body'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      closeModal('article-write-modal');
+      renderArticles();
+      showToast('기사가 저장되었습니다.');
+    }
+
+    function deleteArticle(id) {
+      articles = articles.filter(a => a.id !== id);
+      persistArticlesToStorage();
+      closeModal('article-detail-modal');
+      renderArticles();
+      showToast('기사가 삭제되었습니다.');
+    }
+
+    function openArticleDetail(id) {
+      const art = articles.find(a => a.id === id);
+      if (!art) return;
+      document.getElementById('detail-title').textContent = art.title;
+      document.getElementById('detail-meta').textContent = `${art.source} · ${art.date}`;
+      document.getElementById('detail-body').textContent = art.body;
+
+      document.getElementById('detail-delete-btn').onclick = () => deleteArticle(art.id);
+
+      const linkAnchor = document.getElementById('detail-link-anchor');
+      if (art.url) {
+        linkAnchor.href = art.url;
+        linkAnchor.classList.remove('hidden');
+        linkAnchor.classList.add('flex');
+      } else {
+        linkAnchor.classList.add('hidden');
+        linkAnchor.classList.remove('flex');
+      }
+
+      const modal = document.getElementById('article-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // 2. 수출 대륙 (아프리카 · 아시아 · 남아메리카) 렌더링
+    function selectContinent(code) {
+      selectedContinentCode = code;
+      renderContinents();
+    }
+
+    function renderContinents() {
+      const selector = document.getElementById('continent-selector');
+      selector.innerHTML = exportContinents.map(c => {
+        const isSelected = c.code === selectedContinentCode;
+        return `
+          <button type="button" onclick="selectContinent('${c.code}')" class="p-4 rounded-2xl text-left transition-all border flex flex-col sm:flex-row items-center gap-3 ${
+            isSelected
+              ? 'bg-[#3182F6] text-white border-[#3182F6] shadow-md'
+              : 'bg-white text-[#191F28] border-gray-100 hover:border-blue-200'
+          }">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-[#E8F3FF] text-[#3182F6]'}">
+              <svg viewBox="0 0 64 64" class="w-7 h-7 fill-current" aria-hidden="true">${c.svgPath}</svg>
+            </div>
+            <div class="text-center sm:text-left min-w-0">
+              <div class="text-sm sm:text-base font-extrabold">${c.name}</div>
+              <div class="text-[11px] font-semibold ${isSelected ? 'text-blue-100' : 'text-[#8B95A1]'}">${c.enName}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const continent = exportContinents.find(c => c.code === selectedContinentCode) || exportContinents[0];
+      const detailCard = document.getElementById('continent-detail-card');
+
+      detailCard.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-dashed border-gray-200">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-[#E8F3FF] text-[#3182F6] flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 64 64" class="w-8 h-8 fill-current" aria-hidden="true">${continent.svgPath}</svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold text-[#3182F6] bg-[#E8F3FF] px-2.5 py-0.5 rounded-full">${continent.route}</span>
+              </div>
+              <h2 class="text-xl font-bold text-[#191F28] mt-1">${continent.name} (${continent.countries})</h2>
+            </div>
+          </div>
+          <div class="bg-[#F9FAFB] px-4 py-2.5 rounded-2xl border border-gray-100 shrink-0">
+            <div class="text-[10px] font-semibold text-[#8B95A1]">권장 선적 등급</div>
+            <div class="text-sm font-extrabold text-[#3182F6]">${continent.gradeReq}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div class="bg-[#F9FAFB] p-4 rounded-2xl space-y-1">
+            <div class="text-xs font-semibold text-[#8B95A1]">필수 안전 · 통관 인증</div>
+            <div class="font-bold text-[#191F28]">${continent.cert}</div>
+          </div>
+          <div class="bg-[#F9FAFB] p-4 rounded-2xl space-y-1">
+            <div class="text-xs font-semibold text-[#8B95A1]">현지 기후 · 운용 환경</div>
+            <div class="font-bold text-[#191F28]">${continent.climate}</div>
+          </div>
+          <div class="bg-[#E8F3FF]/60 p-4 rounded-2xl space-y-1 md:col-span-2">
+            <div class="text-xs font-bold text-[#3182F6]">선적 전 EIS 핵심 진단 포인트</div>
+            <div class="text-sm font-medium text-[#191F28] leading-relaxed">${continent.eisFocus}</div>
+          </div>
+          <div class="md:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B7684] pt-1">
+            <span>주요 현지 수요처: <strong class="text-[#191F28]">${continent.application}</strong></span>
+            <button type="button" onclick="jumpToDiagnosis('${continent.code}')" class="text-[#3182F6] font-bold hover:underline shrink-0 text-left sm:text-right">이 대륙 기준으로 EIS 시뮬레이션 →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function jumpToDiagnosis(code) {
+      switchTab('diagnosis');
+      setTimeout(() => {
+        if (code === 'SA') {
+          applyPreset('gradeA');
+        } else {
+          applyPreset('gradeB');
+        }
+      }, 60);
+    }
+
+    // 3. EIS Nyquist & Bode 스펙트럼 차트 초기화 및 시뮬레이션
+    function initCharts() {
+      const nyquistCanvas = document.getElementById('nyquistChart');
+      const bodeCanvas = document.getElementById('bodeChart');
+      if (!nyquistCanvas || !bodeCanvas || typeof Chart === 'undefined') return;
+
+      const ctxN = nyquistCanvas.getContext('2d');
+      nyquistChart = new Chart(ctxN, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: '생성된 EIS 스펙트럼',
+            data: [],
+            borderColor: '#3182F6',
+            backgroundColor: '#3182F6',
+            showLine: true,
+            tension: 0.35,
+            pointRadius: 3,
+            borderWidth: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: "Z' (mΩ)", color: '#6B7684' }, grid: { color: '#F2F4F6' } },
+            y: { title: { display: true, text: "-Z'' (mΩ)", color: '#6B7684' }, grid: { color: '#F2F4F6' }, min: 0 }
+          }
+        }
+      });
+
+      const ctxB = bodeCanvas.getContext('2d');
+      bodeChart = new Chart(ctxB, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label: '|Z| (mΩ)',
+            data: [],
+            borderColor: '#191F28',
+            backgroundColor: 'rgba(25, 31, 40, 0.06)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 6, color: '#8B95A1' } },
+            y: { grid: { color: '#F2F4F6' }, ticks: { color: '#8B95A1' } }
+          }
+        }
+      });
+    }
+
+    function applyPreset(type) {
+      if (type === 'gradeA') {
+        document.getElementById('param-soh').value = 88;
+        document.getElementById('param-temp').value = 30;
+        document.getElementById('param-rs').value = 13.5;
+        document.getElementById('param-rct').value = 28;
+      } else if (type === 'gradeB') {
+        document.getElementById('param-soh').value = 76;
+        document.getElementById('param-temp').value = 35;
+        document.getElementById('param-rs').value = 21.0;
+        document.getElementById('param-rct').value = 48;
+      } else if (type === 'hold') {
+        document.getElementById('param-soh').value = 61;
+        document.getElementById('param-temp').value = 32;
+        document.getElementById('param-rs').value = 34.0;
+        document.getElementById('param-rct').value = 92;
+      }
+      updateEIS();
+      showToast('모듈 진단 프리셋이 적용되었습니다.');
+    }
+
+    function updateExportVerdict(soh, rs, rct) {
+      const banner = document.getElementById('export-verdict-banner');
+      const badge = document.getElementById('export-grade-badge');
+      const desc = document.getElementById('export-grade-desc');
+      const region = document.getElementById('export-region-text');
+
+      if (soh >= 80 && rs <= 20 && rct <= 45) {
+        banner.style.borderLeftColor = '#3182F6';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#E8F3FF] text-[#3182F6]';
+        badge.textContent = 'BOARDING PASS · GRADE A';
+        desc.textContent = '아프리카·아시아·남아메리카 대형 계통연계 및 고출력 상업용 UBESS 수출 적합 사양입니다.';
+        region.className = 'text-sm font-extrabold text-[#3182F6]';
+        region.textContent = 'AFRICA · ASIA · S.AMERICA';
+      } else if (soh >= 70 && rs <= 28 && rct <= 70) {
+        banner.style.borderLeftColor = '#F59E0B';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#D97706]';
+        badge.textContent = 'BOARDING PASS · GRADE B';
+        desc.textContent = '아프리카·아시아·남아메리카 태양광 마이크로그리드 및 통신기지국 수출 적합 사양입니다.';
+        region.className = 'text-sm font-extrabold text-[#D97706]';
+        region.textContent = 'AFRICA · ASIA · S.AMERICA';
+      } else {
+        banner.style.borderLeftColor = '#F04452';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFEBEE] text-[#F04452]';
+        badge.textContent = 'BOARDING HOLD · 선적 보류';
+        desc.textContent = '내부 임피던스 과다 상승으로 리밸런싱 또는 모듈 교체가 필요한 상태입니다.';
+        region.className = 'text-sm font-extrabold text-[#F04452]';
+        region.textContent = '선적 불가 (국내 정비)';
+      }
+    }
+
+    function updateEIS() {
+      const soh = Number(document.getElementById('param-soh').value);
+      const temp = Number(document.getElementById('param-temp').value);
+      const rsBase = Number(document.getElementById('param-rs').value);
+      const rctBase = Number(document.getElementById('param-rct').value);
+
+      document.getElementById('val-soh').textContent = `${soh}%`;
+      document.getElementById('val-temp').textContent = `${temp}°C`;
+      document.getElementById('val-rs').textContent = `${rsBase.toFixed(1)} mΩ`;
+      document.getElementById('val-rct').textContent = `${rctBase.toFixed(1)} mΩ`;
+
+      updateExportVerdict(soh, rsBase, rctBase);
+
+      // Randles + Warburg 등가회로 기반 임피던스 스펙트럼 계산
+      const agingFactor = 1 + (100 - soh) * 0.015;
+      const tempFactor = Math.exp((25 - temp) * 0.025);
+      const rs = rsBase * (1 + (100 - soh) * 0.005);
+      const rct = rctBase * agingFactor * tempFactor * 0.6;
+      const cdl = 0.0025;
+      const sigma = 4.5 * agingFactor;
+
+      const nyquistPoints = [];
+      const bodeLabels = [];
+      const bodeMags = [];
+      currentEISData = [];
+
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const logF = 4 - (i / steps) * 6;
+        const freq = Math.pow(10, logF);
+        const w = 2 * Math.PI * freq;
+
+        const zw = sigma / Math.sqrt(w);
+        const zFaradaicReal = rct + zw;
+        const zFaradaicImag = -zw;
+
+        const denom = Math.pow(1 - w * cdl * zFaradaicImag, 2) + Math.pow(w * cdl * zFaradaicReal, 2);
+        const zReal = rs + (zFaradaicReal * (1 - w * cdl * zFaradaicImag) + zFaradaicImag * (w * cdl * zFaradaicReal)) / denom;
+        const zImag = (zFaradaicImag * (1 - w * cdl * zFaradaicImag) - zFaradaicReal * (w * cdl * zFaradaicReal)) / denom;
+
+        const minusZImag = Math.max(0, -zImag);
+        const mag = Math.sqrt(zReal * zReal + zImag * zImag);
+
+        nyquistPoints.push({ x: Number(zReal.toFixed(2)), y: Number(minusZImag.toFixed(2)) });
+        bodeLabels.push(freq >= 1 ? `${freq.toFixed(0)}Hz` : `${freq.toFixed(2)}Hz`);
+        bodeMags.push(Number(mag.toFixed(2)));
+        currentEISData.push({ freq: freq.toFixed(4), zReal: zReal.toFixed(3), minusZImag: minusZImag.toFixed(3), mag: mag.toFixed(3) });
+      }
+
+      if (nyquistChart && bodeChart) {
+        nyquistChart.data.datasets[0].data = nyquistPoints;
+        nyquistChart.update('none');
+
+        bodeChart.data.labels = bodeLabels;
+        bodeChart.data.datasets[0].data = bodeMags;
+        bodeChart.update('none');
+      }
+    }
+
+    function downloadCSV() {
+      if (!currentEISData.length) return;
+      const soh = document.getElementById('param-soh').value;
+      const grade = document.getElementById('export-grade-badge').textContent.split('·')[1]?.trim() || 'GRADE';
+      const header = `UBESS_AIR_Global_Export,${grade},SOH(%),${soh}\nFrequency(Hz),Z_real(mOhm),-Z_imag(mOhm),Magnitude(mOhm)\n`;
+      const rows = currentEISData.map(r => `${r.freq},${r.zReal},${r.minusZImag},${r.mag}`).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `UBESS_AIR_Export_SOH${soh}_${grade.replace(/\s+/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('수출 통관용 EIS 성적서(CSV)가 발권되었습니다.');
+    }
+
+    // 페이지 초기화
+    window.addEventListener('DOMContentLoaded', () => {
+      loadArticlesFromStorage();
+      switchTab('articles');
+      renderArticles();
+      renderContinents();
+    });
+  </script>
+</body>
+</html>
